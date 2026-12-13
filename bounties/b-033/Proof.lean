@@ -27,19 +27,23 @@ theorem fee_clause (m d : Nat) (hd : 0 < d) : m ≤ ceilDiv m d * d := by
   unfold ceilDiv
   split
   · rename_i h
-    rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero h)]
+    have h1 := Nat.div_add_mod m d
+    omega
   · rename_i h
-    have hlt : 0 < m % d := Nat.pos_of_ne_zero h
-    have h1 : m / d * d + m % d = m := Nat.div_add_mod m d
-    have : (m / d + 1) * d = m / d * d + d := by ring
-    rw [this]
+    rw [Nat.succ_mul]
+    have h1 := Nat.div_add_mod m d
+    have hpos : 0 < m % d := Nat.pos_of_ne_zero h
     omega
 
-/-- Direction restated for the exact expression used by the target. -/
-theorem fee_clause_mul_comm (ai fr : Nat) (hfr : fr < 1000000) :
-    ai * fr ≤ ceilDiv (ai * fr) (1000000 - fr) * (1000000 - fr) := by
-  have hd : 0 < 1000000 - fr := by omega
-  exact fee_clause (ai * fr) (1000000 - fr) hd
+/-- Direction restated for the expression used by the target. -/
+theorem fee_clause_mul_comm (ai fr : Nat) :
+    ai * fr ≤ ceilDiv (ai * fr) (1000000 - fr) * (1000000 - fr) ∨ 1000000 ≤ fr := by
+  by_cases hfr : fr < 1000000
+  · left
+    have hd : 0 < 1000000 - fr := by omega
+    exact fee_clause (ai * fr) (1000000 - fr) hd
+  · right
+    omega
 
 end B033
 
