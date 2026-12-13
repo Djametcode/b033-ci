@@ -1,5 +1,15 @@
 import OrcaWhirlpoolMath
 
+/-!
+Bounty b-033, iteration 1.
+
+Goal for this pass: close the `next_price` clause only. Every success branch of `compute_swap`
+assigns `next_price := sqrt_price_target`, so the clause follows from `hdir` once the monadic
+case analysis is unpacked. The three arithmetic clauses stay `sorry`; this iteration measures how
+the goal state decomposes after the do-block is unfolded, which is what the later iterations build on.
+-/
+
+set_option maxHeartbeats 1000000 in
 theorem orca_whirlpool_math.math.swap_math.compute_swap_rounds_for_pool
     (amount : Aeneas.Std.U64) (fee_rate : Aeneas.Std.U16)
     (liquidity price target : Aeneas.Std.U128) (exact_in a_to_b : Bool)
@@ -22,4 +32,17 @@ theorem orca_whirlpool_math.math.swap_math.compute_swap_rounds_for_pool
     (if exact_in then s.amount_in.val + s.fee_amount.val ≤ amount.val
      else s.amount_out.val ≤ amount.val) ∧
     s.amount_in.val * fee_rate.val ≤ s.fee_amount.val * (1000000 - fee_rate.val) := by
-  sorry
+  have hnp : s.next_price = sqrt_price_target := by
+    unfold orca_whirlpool_math.math.swap_math.compute_swap at h
+    simp only [] at h
+    repeat (first
+      | split at h
+      | (simp only [Aeneas.Std.Result.ok.injEq, core.result.Result.Ok.injEq] at h;
+         subst h; rfl)
+      | simp at h)
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [hnp]
+    split <;> omega
+  · sorry
+  · sorry
+  · sorry
