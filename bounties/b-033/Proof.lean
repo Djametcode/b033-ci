@@ -25,7 +25,8 @@ def ceilDiv (m d : Nat) : Nat := if m % d = 0 then m / d else m / d + 1
 /-- The fee clause, as arithmetic: `ceil(m/d) * d ≥ m` for `d > 0`. -/
 theorem fee_clause (m d : Nat) (hd : 0 < d) : m ≤ ceilDiv m d * d := by
   unfold ceilDiv
-  have h1 : m / d * d + m % d = m := Nat.div_add_mod m d
+  have h1 : d * (m / d) + m % d = m := Nat.div_add_mod m d
+  rw [Nat.mul_comm d (m / d)] at h1
   have hlt : m % d < d := Nat.mod_lt m hd
   split
   · omega
