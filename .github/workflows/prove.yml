@@ -1,0 +1,68 @@
+name: prove b-033
+
+# Purpose: compile-only runner for the Lean Directory bounty b-033 proof.
+# The VPS has 2 GB of disk left; this workflow runs the same commands the bounty
+# brief prescribes (lake exe cache get, lake build, lake env lean Proof.lean)
+# on a GitHub-hosted runner instead.
+#
+# It clones the target repository at the pinned commit, builds the target package,
+# then elaborates bounties/b-033/Proof.lean from THIS repo against it, and prints
+# the axiom list so the submission can be validated before opening a PR upstream.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout this repo (holds Proof.lean)
+        uses: actions/checkout@v5
+
+      - name: Clone target at pinned commit
+        run: |
+          git clone --filter=blob:none https://github.com/kaylum54/lean-directory target
+          cd target
+          git checkout ec085d86e5ddab558dbbf811d19dc3e6696d9082
+
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan.sh
+          sh /tmp/elan.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Toolchain and cache
+        working-directory: target/docs/case-studies/orca-whirlpools/lean
+        run: |
+          cat lean-toolchain
+          elan toolchain install "$(cat lean-toolchain)" || true
+          lake exe cache get || true
+          df -h / | tail -1
+
+      - name: Build target package
+        working-directory: target/docs/case-studies/orca-whirlpools/lean
+        run: |
+          time lake build
+          df -h / | tail -1
+
+      - name: Elaborate submission proof
+        run: |
+          PKG=target/docs/case-studies/orca-whirlpools/lean
+          cp bounties/b-033/Proof.lean "$PKG/Proof.lean"
+          cd "$PKG"
+          echo "=== lake env lean Proof.lean ==="
+          lake env lean Proof.lean
+          echo "EXIT=$?"
+
+      - name: Axiom check (scratch copy, never in Proof.lean)
+        run: |
+          PKG=target/docs/case-studies/orca-whirlpools/lean
+          cd "$PKG"
+          cp Proof.lean Axioms.lean
+          echo '#print axioms orca_whirlpool_math.math.swap_math.compute_swap_rounds_for_pool' >> Axioms.lean
+          echo "=== axioms ==="
+          lake env lean Axioms.lean
+          echo "EXIT=$?"
