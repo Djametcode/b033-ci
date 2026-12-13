@@ -42,7 +42,6 @@ theorem step_price_rounds (amount fee_rate liquidity price target : Nat)
     (if a_to_b then target ≤ s.next_price ∧ s.next_price ≤ price
       else price ≤ s.next_price ∧ s.next_price ≤ target) := by
   intro s
-  dsimp only [step]
   cases a_to_b
   · exact ⟨hdir, le_refl _⟩
   · exact ⟨le_refl _, hdir⟩
