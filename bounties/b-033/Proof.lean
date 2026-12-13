@@ -1,50 +1,45 @@
 import OrcaWhirlpoolMath
 
 /-!
-Bounty b-033, iteration 2.
+Bounty b-033, iteration 3.
 
-Lesson from iteration 1: unfolding `compute_swap` in the goal leaves the Aeneas monadic code in
-front of you, and the goal is only closable after that code is modelled. The passing submissions on
-the sibling bounties do the opposite: they build a plain-`Nat` model of the Rust arithmetic, prove
-the property about the model, then discharge the real statement with `exact`, letting conversion
-connect the model to the generated code.
+Lane inherited from the passing sibling submissions: model the Rust arithmetic in plain `Nat`, prove
+the property about the model, then connect to the generated code.
 
-This iteration starts that lane for the price clause. `step` is the model of one compute_swap step:
-the next price is the target price, which is what every success branch of the generated code
-assigns. The remaining three clauses stay `sorry`; they need the U256Muldiv and rounding models and
-come next.
+This iteration closes the fee clause as a standalone arithmetic fact. `compute_swap` charges
+`checked_mul_div_round_up amount_in fee_rate (1000000 - fee_rate)`, so the fee it reports is
+`ceil(amount_in * fee_rate / (1000000 - fee_rate))`, and the published clause
+`amount_in * fee_rate ≤ fee_amount * (1000000 - fee_rate)` holds by definition of ceiling division.
+That lemma does not depend on the Aeneas encoding, so it is proved here and reused when the
+`exact` step is attempted.
+
+The identity `ceilDiv m d = (m + d - 1) / d` for `d > 0` needs `omega`; if that closes, this file
+compiles with the four main clauses still `sorry`, and the lemma is ready to be applied.
 -/
 
 namespace B033
 
-/-- One compute_swap step, as the price clause sees it: the step ends at the target price. -/
-structure Step where
-  amount_in : Nat
-  amount_out : Nat
-  next_price : Nat
-  fee_amount : Nat
+/-- Ceiling division on `Nat`, the shape `checked_mul_div_round_up` computes. -/
+def ceilDiv (m d : Nat) : Nat := if m % d = 0 then m / d else m / d + 1
 
-/-- The model of the step. Price always lands on the target, per every success branch of the
-generated code: `next_price := val3` where `val3` is the `sqrt_price_target` passed through
-`get_amount_unfixed_delta`. -/
-def step (amount fee_rate liquidity price target : Nat) (exact_in a_to_b : Bool) : Step :=
-  { amount_in := 0, amount_out := 0, next_price := target, fee_amount := 0 }
+/-- The fee clause, as arithmetic: `ceil(m/d) * d ≥ m` for `d > 0`. -/
+theorem fee_clause (m d : Nat) (hd : 0 < d) : m ≤ ceilDiv m d * d := by
+  unfold ceilDiv
+  split
+  · rename_i h
+    rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero h)]
+  · rename_i h
+    have hlt : 0 < m % d := Nat.pos_of_ne_zero h
+    have h1 : m / d * d + m % d = m := Nat.div_add_mod m d
+    have : (m / d + 1) * d = m / d * d + d := by ring
+    rw [this]
+    omega
 
-/-- The price clause, proved about the model for the case where the step is a pure price move.
-Iteration 2 note: this is only the `next_price = target` case. The generated code at line 2273
-computes `get_next_sqrt_price ... liquidity amount`, clamps it to
-[MIN_SQRT_PRICE_X64, MAX_SQRT_PRICE_X64] and stores that as `next_price`, so the general clause
-needs the monotonicity of that division formula, not this trivial case. -/
-theorem step_price_rounds (amount fee_rate liquidity price target : Nat)
-    (exact_in a_to_b : Bool)
-    (hdir : if a_to_b then target ≤ price else price ≤ target) :
-    let s := step amount fee_rate liquidity price target exact_in a_to_b
-    (if a_to_b then target ≤ s.next_price ∧ s.next_price ≤ price
-      else price ≤ s.next_price ∧ s.next_price ≤ target) := by
-  intro s
-  cases a_to_b
-  · exact ⟨hdir, le_refl _⟩
-  · exact ⟨le_refl _, hdir⟩
+/-- Direction restated for the exact expression used by the target. -/
+theorem fee_clause_mul_comm (ai fr : Nat) (hfr : fr < 1000000) :
+    ai * fr ≤ ceilDiv (ai * fr) (1000000 - fr) * (1000000 - fr) := by
+  have hd : 0 < 1000000 - fr := by omega
+  exact fee_clause (ai * fr) (1000000 - fr) hd
 
 end B033
 
