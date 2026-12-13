@@ -30,8 +30,11 @@ generated code: `next_price := val3` where `val3` is the `sqrt_price_target` pas
 def step (amount fee_rate liquidity price target : Nat) (exact_in a_to_b : Bool) : Step :=
   { amount_in := 0, amount_out := 0, next_price := target, fee_amount := 0 }
 
-/-- The price clause, proved about the model. This is the part iteration 1 could not see through the
-monadic code: once the step is a function returning the target price, the two cases are `hdir`. -/
+/-- The price clause, proved about the model for the case where the step is a pure price move.
+Iteration 2 note: this is only the `next_price = target` case. The generated code at line 2273
+computes `get_next_sqrt_price ... liquidity amount`, clamps it to
+[MIN_SQRT_PRICE_X64, MAX_SQRT_PRICE_X64] and stores that as `next_price`, so the general clause
+needs the monotonicity of that division formula, not this trivial case. -/
 theorem step_price_rounds (amount fee_rate liquidity price target : Nat)
     (exact_in a_to_b : Bool)
     (hdir : if a_to_b then target ≤ price else price ≤ target) :
@@ -39,11 +42,10 @@ theorem step_price_rounds (amount fee_rate liquidity price target : Nat)
     (if a_to_b then target ≤ s.next_price ∧ s.next_price ≤ price
       else price ≤ s.next_price ∧ s.next_price ≤ target) := by
   intro s
-  unfold step
-  simp only
-  split
-  · exact ⟨le_refl _, hdir⟩
+  dsimp only [step]
+  cases a_to_b
   · exact ⟨hdir, le_refl _⟩
+  · exact ⟨le_refl _, hdir⟩
 
 end B033
 
@@ -71,8 +73,7 @@ theorem orca_whirlpool_math.math.swap_math.compute_swap_rounds_for_pool
      else s.amount_out.val ≤ amount.val) ∧
     s.amount_in.val * fee_rate.val ≤ s.fee_amount.val * (1000000 - fee_rate.val) := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · exact B033.step_price_rounds amount.val fee_rate.val liquidity.val price.val target.val
-      exact_in a_to_b hdir
+  · sorry
   · sorry
   · sorry
   · sorry
